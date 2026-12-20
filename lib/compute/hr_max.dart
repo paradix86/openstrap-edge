@@ -71,6 +71,41 @@ double? estimatedMaxHr(num? age, String? deviceFamily) {
   return 208.0 - 0.7 * age.toDouble();
 }
 
+/// THE ceiling strain, TRIMP and calories are priced on: the same
+/// `max(observed, estimate)` rule [trainingZones] bands the zones on.
+///
+/// Strain used to stay on [estimatedMaxHr] alone while the zones beside it
+/// moved to the measured ceiling, so one day was banded on one HRmax and
+/// integrated on another. For someone whose real maximum sits well above the
+/// age line every minute was counted as a bigger share of the reserve than it
+/// was, and strain ran high for exactly the users the observed ceiling exists
+/// for.
+///
+/// One-sided, as for zones: an observed ceiling only counts when it REACHES
+/// the age estimate (`>=`, the same test [trainingZones] applies). Below it
+/// the estimate stands.
+///
+/// The age stays required. Without it there are no calories (Keytel needs
+/// the age) and no strain today, and an observed ceiling alone does not
+/// change that: this only moves the ceiling a figure is priced on, it does
+/// not publish a figure that was absent.
+///
+/// [observedCeilingBpm] must be the SAME value the caller hands
+/// [trainingZones], so a day's or a session's strain and zones can never sit
+/// on two different ceilings again. The manual zone override is deliberately
+/// not consulted: five lower edges say nothing about where the top is.
+double? strainCeilingBpm({
+  num? age,
+  String? deviceFamily,
+  double? observedCeilingBpm,
+}) {
+  final est = estimatedMaxHr(age, deviceFamily);
+  if (est == null) return null;
+  final obs = observedCeilingBpm;
+  if (obs == null || !obs.isFinite || obs < est) return est;
+  return obs;
+}
+
 /// THE zone set every surface bands on — day zones, the day zone timeline and a
 /// session's zone bands. One function so those three cannot drift (TS-03a's
 /// unification, extended to the anchors rather than just the ceiling).

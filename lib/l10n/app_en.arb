@@ -10470,6 +10470,15 @@
       }
     }
   },
+  "dayStrainInputsMaxHrMeasured": "It was integrated against your measured maximum of {maxHr} bpm, the highest heart rate the band has seen you hold.",
+  "@dayStrainInputsMaxHrMeasured": {
+    "description": "Sentence naming the measured max heart rate (the highest the band has seen the user sustain) the strain score was integrated against",
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
   "dayStrainInputsMeasuredCeilingNote": "The zone bar uses your measured maximum. Strain does not, so the strain scores you have already seen stay the same.",
   "@dayStrainInputsMeasuredCeilingNote": {
     "description": "Sentence noting the zone bar uses a different, measured ceiling than the strain score"

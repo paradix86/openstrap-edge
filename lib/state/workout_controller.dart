@@ -468,9 +468,12 @@ class WorkoutController {
       // that silently changed zone ceilings halfway through is worse than one
       // scored end-to-end on the band it began on. Null when nothing is
       // linked — unknown provenance, which refuses rather than assuming gen4.
-      hrMax: estimatedMaxHr(
-        (_user()?['age'] as num?),
-        _linkDeviceFamily(),
+      // Strain and calories sit on the SAME observed ceiling the zone set
+      // below is banded on (`strainCeilingBpm`), pinned at start like it.
+      hrMax: strainCeilingBpm(
+        age: (_user()?['age'] as num?),
+        deviceFamily: _linkDeviceFamily(),
+        observedCeilingBpm: _observedCeilingBpm(),
       ),
       // TS-04 — zones are banded on the MEASURED pair when both exist. The
       // anchors are read on the same refresh that loads the nightly resting HR
@@ -1866,14 +1869,15 @@ class LiveWorkoutState {
   /// the profile happens to say when the session ends.
   final Profile profile;
 
-  /// THE HR ceiling for this session — `estimatedMaxHr(age, family)`, resolved
-  /// once at start from the athlete's age and the strap measuring the window.
-  /// Null when either is missing, and then strain, calories and the zone split
-  /// all abstain: there is no ceiling to be a percentage of.
+  /// THE HR ceiling for this session — `strainCeilingBpm`, i.e. the age
+  /// estimate or the observed ceiling when that reaches it, resolved once at
+  /// start from the athlete's age, the strap measuring the window and the same
+  /// observed ceiling [zoneSet] is banded on. Null when the age or the strap
+  /// is missing, and then strain, calories and the zone split all abstain:
+  /// there is no ceiling to be a percentage of.
   ///
-  /// This is the STRAIN/CALORIE anchor only. The zone split reads [zoneSet],
-  /// which may be banded on a MEASURED ceiling while this stays the age
-  /// estimate — see the comment there.
+  /// This is the STRAIN/CALORIE anchor. The zone split reads [zoneSet], which
+  /// can also be a manual override; see the comment there.
   final double? hrMax;
 
   /// THE zone set this session's per-second split is binned with (TS-04),

@@ -78,8 +78,8 @@ import 'hr_max.dart'
     show
         cadenceAwareMaxHrAt,
         cadenceAwareMinHrAt,
-        estimatedMaxHr,
-        kHrFloorBpm;
+        kHrFloorBpm,
+        strainCeilingBpm;
 import 'movement_floor_policy.dart' as mfp;
 import 'sleep_profile_policy.dart';
 import 'ed2b_checkpoint_diagnostics.dart';
@@ -2079,7 +2079,20 @@ import 'vendor_sleep.dart';
 // minutes, not the smoothed series. Staged sleep (light/deep/rem seconds) on
 // stored nights can move; protocol's changes (advertising name fallback, opcode
 // 45 in dangerousCmds) touch no stored number. Stored day output only.
-const int kAlgoVersion = 153;
+// 153 → 154: strain, TRIMP and calories are priced on the same ceiling the zones
+// are banded on, `max(observed, age estimate)` (`strainCeilingBpm`), in both
+// halves of the derive. Before, the zones moved to the measured ceiling (v82)
+// while strain stayed on Tanaka alone, so one day sat on two maxima and a user
+// whose real HRmax is above the age line had every minute counted as a bigger
+// share of the reserve than it was. Only users with an observed ceiling at or
+// above their age line move: their strain, trimp, calories, calories_total and
+// max_hr_used come down, and `max_hr_source` says which ceiling was used. The
+// observed ceiling is still strictly before the day, so a re-derive is
+// idempotent. Days whose substrate is gone keep their v153 numbers (and no
+// `max_hr_source`, which the strain screen reads as the estimate, which is
+// what they were priced on). The freeze fixtures carry no observed ceiling, so
+// only their stamps move.
+const int kAlgoVersion = 154;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -8065,6 +8078,10 @@ class DerivationEngine {
             : history.valuesBefore('rhr', day.date,
                 family: _baselineFamily('rhr', daySub.deviceFamily)),
         maxHrUsed: (bundle['max_hr_used'] as num?)?.round(),
+        // The exact value the pure half was handed (`_attachHistory`), so both
+        // halves price the day on one ceiling.
+        observedHrCeilingBpm:
+            (withHistory['observed_hr_ceiling_bpm'] as num?)?.toDouble(),
         liveStepsReal: liveSteps.total,
         liveStepsFromStrap: liveSteps.strap,
         wearableSteps: await wearableDaySteps(daySub, day.date),
@@ -10127,6 +10144,7 @@ class DerivationEngine {
     int? dayMinutes,
     String? deviceFamily,
     List<double?>? cadenceSpmPerMin,
+    double? observedCeilingBpm,
   }) {
     if (!profile.hasCalorieAnchors) return null;
     // The active gate is a %HRR flex point, so it needs BOTH ends of the
@@ -10135,8 +10153,13 @@ class DerivationEngine {
     if (restingHr == null) return null;
     // `dailyEnergy`'s flex gate is a fraction of HRmax, so an absent ceiling is
     // an absent gate — the whole triple abstains rather than bill a day against
-    // some other strap's number. See hr_max.dart.
-    final hrmax = estimatedMaxHr(profile.ageYears, deviceFamily);
+    // some other strap's number. See hr_max.dart. Same ceiling as the day's
+    // TRIMP (`strainCeilingBpm`), so energy and strain move together.
+    final hrmax = strainCeilingBpm(
+      age: profile.ageYears,
+      deviceFamily: deviceFamily,
+      observedCeilingBpm: observedCeilingBpm,
+    );
     if (hrmax == null) return null;
     final heightCm = profile.heightCm;
     if (heightCm == null) return null;
@@ -10233,6 +10256,10 @@ class DerivationEngine {
     /// [_BaselineHistoryCache.valuesBefore]). Fewer than three valid values
     /// and strain abstains.
     List<double> quietHrrHistory = const [],
+    /// The observed HR ceiling strictly before this day — the same value the
+    /// pure pipeline's zones and strain used. Null = none yet, and strain and
+    /// calories stay on the age estimate (see `strainCeilingBpm`).
+    double? observedCeilingBpm,
   }) {
     final motion = _motionMinutes(daySub);
     final wake = _buildWakeDayFeatures(
@@ -10250,6 +10277,7 @@ class DerivationEngine {
       dynFloorG: dynFloorG,
       stepSpans: stepSpans,
       quietHrrHistory: quietHrrHistory,
+      observedCeilingBpm: observedCeilingBpm,
     );
     // ACTIVE ENERGY WORKOUT-GAP CREDIT. `wake['calories']` above is built
     // ENTIRELY from `daySub.hr` — the day's own continuous 1 Hz trace — and
@@ -11001,6 +11029,7 @@ class DerivationEngine {
     List<List<int>> stepSpans = const [],
     int tonightSleepOnsetSec = 0,
     List<double> quietHrrHistory = const [],
+    double? observedCeilingBpm,
   }) {
     final activeMin = _activeMinutes(daySub, sleepOnsetSec, sleepOffsetSec,
         tonightSleepOnsetSec: tonightSleepOnsetSec);
@@ -11057,9 +11086,14 @@ class DerivationEngine {
     // age/weight are read by `wakeDayEnergy` straight off the profile now, so
     // they are no longer unpacked here — TRIMP only needs the sex constant.
     final sex = profile.sex?.toLowerCase();
-    // ONE definition (hr_max.dart): null when the age is unknown or not a
-    // plausible age.
-    final hrMax = estimatedMaxHr(profile.ageYears, daySub.deviceFamily);
+    // ONE definition (hr_max.dart): `max(observed, age estimate)`, the same
+    // ceiling the pure pipeline priced this day on. Null when the age is
+    // unknown or not a plausible age.
+    final hrMax = strainCeilingBpm(
+      age: profile.ageYears,
+      deviceFamily: daySub.deviceFamily,
+      observedCeilingBpm: observedCeilingBpm,
+    );
     final rhrForTrimp = restingHr ?? profile.restingHrManual?.toDouble();
     // THIS user's quiet-waking level, from PRIOR days only — the same list the
     // pure pipeline got, through the same analytics call, so both halves price
@@ -11241,6 +11275,7 @@ class DerivationEngine {
         dayMinutes: motion.length,
         deviceFamily: daySub.deviceFamily,
         cadenceSpmPerMin: wakeCadence,
+        observedCeilingBpm: observedCeilingBpm,
       );
       if (energy != null) {
         calories = energy.active;
@@ -12731,6 +12766,7 @@ class DerivationEngine {
       sessions: inp.savedSessions,
       tonightSleepOnsetSec: inp.tonightSleepOnsetSec,
       quietHrrHistory: inp.quietHrrHistory,
+      observedCeilingBpm: inp.observedHrCeilingBpm,
     );
 
     bundlePatch['daytime_hrv'] = _daytimeHrv(daySub, onset, offset,
@@ -13509,6 +13545,12 @@ class _DayBlocksInput {
   /// when the user typed their own resting HR.
   final List<double> rhrHistory;
   final int? maxHrUsed;
+
+  /// The observed HR ceiling the pure pipeline banded this day's zones on and
+  /// priced its strain on (`observed_hr_ceiling_bpm`, strictly before this
+  /// day). Carried so this half recomputes strain and calories on the SAME
+  /// `strainCeilingBpm` the pipeline used, not on the age estimate alone.
+  final double? observedHrCeilingBpm;
   final int liveStepsReal;
   /// Step-counter calibration read on the main isolate; null = uncalibrated.
   final StepCalibrationProfile? counterProfile;
@@ -13597,6 +13639,7 @@ class _DayBlocksInput {
     this.rhrFallback,
     this.rhrHistory = const [],
     required this.maxHrUsed,
+    this.observedHrCeilingBpm,
     required this.liveStepsReal,
     this.counterProfile,
     this.counterWearing = Wearing.wrist,

@@ -1168,6 +1168,51 @@ void main() {
       await _loadType();
     });
 
+    testWidgets('day strain names WHICH maximum it was integrated against',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      Future<void> show(DayStrainData d) async {
+        // A fresh key per case: the screen holds its data in State.
+        await tester.pumpWidget(_frame(
+            DayStrainDetail(key: UniqueKey(), data: d), Brightness.light, 1.0));
+        await tester.pumpAndSettle();
+      }
+
+      // Priced on the measured ceiling: said so, and nothing to admit.
+      await show(const DayStrainData(
+        strain: 9.1,
+        maxHrUsed: 196,
+        maxHrSource: 'observed',
+        zoneSource: 'observed',
+      ));
+      expect(find.textContaining('measured maximum of 196 bpm'), findsOneWidget);
+      expect(find.textContaining('assumed maximum'), findsNothing);
+      expect(find.textContaining('Strain does not'), findsNothing);
+
+      // A day stored before strain followed the zones carries no source: it
+      // was priced on the estimate, while its zone bar may be measured.
+      await show(const DayStrainData(
+        strain: 9.1,
+        maxHrUsed: 184,
+        zoneSource: 'observed',
+      ));
+      expect(find.textContaining('assumed maximum of 184 bpm'), findsOneWidget);
+      expect(find.textContaining('Strain does not'), findsOneWidget);
+
+      // On the estimate with estimate zones: the estimate, no note.
+      await show(const DayStrainData(
+        strain: 9.1,
+        maxHrUsed: 184,
+        maxHrSource: 'tanaka',
+        zoneSource: 'tanaka',
+      ));
+      expect(find.textContaining('assumed maximum of 184 bpm'), findsOneWidget);
+      expect(find.textContaining('Strain does not'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('day strain leads with the curve, and explains an empty day',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);

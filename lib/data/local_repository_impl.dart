@@ -1963,6 +1963,9 @@ class LocalRepositoryImpl extends LocalRepository {
         'min': (hrStats?['min'] as num?)?.toInt(),
       },
       'max_hr_used': maxHrUsed,
+      // Which ceiling `max_hr_used` is ('observed' / 'tanaka'); absent on a day
+      // stored before strain followed the zones onto the observed ceiling.
+      'max_hr_source': b['max_hr_source'] is String ? b['max_hr_source'] : null,
       // TS-04 — which two numbers THIS day's zone bars were binned on:
       // 'karvonen' (observed ceiling + measured resting HR), 'observed'
       // (measured ceiling, resting-HR history still too short) or 'tanaka'
@@ -3127,22 +3130,29 @@ class LocalRepositoryImpl extends LocalRepository {
     return out;
   }
 
-  /// The HRmax this session's zones are banded on, or null.
+  /// The HRmax this session's strain and calories are priced on, or null.
   ///
   /// [deviceFamily] is `sessions.device_family` — WHICH STRAP measured the
   /// window. It was `220 − age` here and Tanaka `208 − 0.7·age` in the analytics
   /// anchors, so one session's persisted `zone_min` and the `zone_bands` its own
   /// detail screen recomputes were banded off ceilings 3 bpm apart at 30 and 6
-  /// apart at 60. Both are gone: [estimatedMaxHr] is the single definition
+  /// apart at 60. Both are gone: [strainCeilingBpm] is the single definition
   /// (TS-03a).
   ///
   /// Null on no age AND on an unknown/unstamped strap — every pre-schema-41
   /// session, every import and every raw replay carries no family, and a strap
   /// we have not calibrated a ceiling for is not gen4 with a different badge.
   /// No ceiling, no zones; nothing is substituted.
-  int? _profileMaxHr(String? deviceFamily) => estimatedMaxHr(
-        (getProfileMap()?['age'] as num?),
-        deviceFamily,
+  ///
+  /// [observedCeilingBpm] is the same value [_zoneSetFor] bands the zones on
+  /// (`_ZoneAnchors.observedCeilingBpm`): strain and calories sit on
+  /// `max(observed, age estimate)`, so a session's strain and its zone split
+  /// cannot be on two different ceilings.
+  int? _profileMaxHr(String? deviceFamily, {double? observedCeilingBpm}) =>
+      strainCeilingBpm(
+        age: (getProfileMap()?['age'] as num?),
+        deviceFamily: deviceFamily,
+        observedCeilingBpm: observedCeilingBpm,
       )?.round();
 
   /// Which strap measured [startTs, endTs] — the `device_family` the ingest
@@ -3471,6 +3481,7 @@ class LocalRepositoryImpl extends LocalRepository {
     final quiet = await personalQuietLevelBefore(
         dayLabelOf(DateTime.fromMillisecondsSinceEpoch(startTs * 1000)),
         deviceFamily: deviceFamily);
+    final anchors = await _zoneAnchors();
 
     final stats = computeManualSessionStats(
       hrTs: hrTs,
@@ -3478,13 +3489,15 @@ class LocalRepositoryImpl extends LocalRepository {
       hrCadenceSec: _cadencesOf(hrRows),
       endSec: endTs,
       profile: profile,
-      hrMax: _profileMaxHr(deviceFamily)?.toDouble(),
+      hrMax: _profileMaxHr(deviceFamily,
+              observedCeilingBpm: anchors.observedCeilingBpm)
+          ?.toDouble(),
       restingHr: restingHr,
       // TS-04 — the persisted `zone_min` is binned with the SAME set the detail
-      // screen's `zone_bands` recomputes. `hrMax` above stays the strain and
-      // calorie anchor; the two are named separately because they can now be
-      // different ceilings.
-      zoneSet: _zoneSetFor(deviceFamily, await _zoneAnchors()),
+      // screen's `zone_bands` recomputes. `hrMax` above is the strain and
+      // calorie anchor, on the same observed ceiling; the two stay named
+      // separately because a manual zone override has no ceiling.
+      zoneSet: _zoneSetFor(deviceFamily, anchors),
       // The quiet level of the session's OWN local day (its start), so the
       // bout is priced on the baseline that day's strain was.
       quietHrr: quiet.value?.hrr,
@@ -3618,8 +3631,10 @@ class LocalRepositoryImpl extends LocalRepository {
       // can reuse the SAME hrMax/restingHr this session's own zones/TRIMP
       // were scored against, instead of resolving its own answer that could
       // silently disagree with the strain the rest of this pass just wrote.
-      final hrMaxForSession =
-          _profileMaxHr(row['device_family'] as String?)?.toDouble();
+      final anchors = await _zoneAnchors();
+      final hrMaxForSession = _profileMaxHr(row['device_family'] as String?,
+              observedCeilingBpm: anchors.observedCeilingBpm)
+          ?.toDouble();
       final restingHrForSession =
           await _recentRestingHr(startTs) ?? profile.restingHrManual?.toDouble();
       // Same rule as the save path: the session's own local day's level.
@@ -3634,8 +3649,7 @@ class LocalRepositoryImpl extends LocalRepository {
         profile: profile,
         hrMax: hrMaxForSession,
         restingHr: restingHrForSession,
-        zoneSet: _zoneSetFor(
-            row['device_family'] as String?, await _zoneAnchors()),
+        zoneSet: _zoneSetFor(row['device_family'] as String?, anchors),
         quietHrr: quiet.value?.hrr,
         quietSettled: quiet.value?.settled ?? true,
       );

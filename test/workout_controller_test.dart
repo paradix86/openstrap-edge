@@ -62,7 +62,7 @@ class _Rig {
       refreshNightlyRhr: () async => trace.add('rhr'),
       restingHr: () => 55,
       liveRestingHr: () => 55,
-      observedCeilingBpm: () => null,
+      observedCeilingBpm: () => observed,
       rhr28: () => const [],
       bumpInsights: () => trace.add('bump'),
       forceResync: () async => trace.add('resync'),
@@ -81,6 +81,7 @@ class _Rig {
   int? hr;
   int raw = 0;
   String? family;
+  double? observed;
   bool hostDisposed = false;
   late final _Repo repo;
   _Repo? repoOverride;
@@ -124,6 +125,30 @@ void main() {
   });
 
   group('start', () {
+    test('strain is priced on the same observed ceiling the zones use',
+        () async {
+      // Age 30 → Tanaka 187. A band-held 196 reaches the age line, so the
+      // zones band on it, and strain and calories must sit on it too.
+      final r = _Rig()
+        ..family = 'gen4'
+        ..observed = 196;
+      await started(r, 'wc-ceiling');
+      final w = r.c.activeWorkout!;
+      expect(w.hrMax, 196);
+      expect(w.zoneSet?.maxHr, w.hrMax);
+      await r.c.stopWorkout();
+    });
+
+    test('an observed ceiling below the age line leaves strain on the '
+        'estimate', () async {
+      final r = _Rig()
+        ..family = 'gen4'
+        ..observed = 170;
+      await started(r, 'wc-ceiling-low');
+      expect(r.c.activeWorkout!.hrMax, closeTo(208 - 0.7 * 30, 1e-9));
+      await r.c.stopWorkout();
+    });
+
     test('calls its host in order, arms one tick timer, and snapshots the '
         'raw step base', () async {
       final probe = TimerProbe();

@@ -2148,6 +2148,7 @@
   "dayStrainInputsSection": "Woraus sich der Wert zusammensetzt",
   "dayStrainInputsBase": "Banister-TRIMP über deine Herzfrequenz im Wachzustand, umgerechnet auf 0–21.",
   "dayStrainInputsMaxHr": "Berechnet mit einem angenommenen Maximalpuls von {maxHr} bpm – geschätzt aus deinem Alter und deinem Band, nicht gemessen.",
+  "dayStrainInputsMaxHrMeasured": "Berechnet mit deinem gemessenen Maximalpuls von {maxHr} bpm – dem höchsten Puls, den das Band bei dir anhaltend gemessen hat.",
   "dayStrainInputsMeasuredCeilingNote": "Der Zonenbalken oben verwendet stattdessen den gemessenen Maximalpuls; Strain wurde nicht darauf umgestellt, weil sich sonst jeder bisherige Strain-Wert ändern würde.",
   "dayStrainInputsRhrAnchor": "Der zweite Bezugswert ist dein Ruhepuls der Nacht davor – fehlt dem Band eine Nacht, verschiebt sich also der ganze Tag.",
   "activityZonesTitle": "Herzfrequenzzonen",

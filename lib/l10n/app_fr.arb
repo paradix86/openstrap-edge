@@ -2071,6 +2071,7 @@
   "dayStrainInputsSection": "De quoi il est composé",
   "dayStrainInputsBase": "TRIMP de Banister calculé sur votre fréquence cardiaque à l’état éveillé, ramené sur une échelle de 0 à 21.",
   "dayStrainInputsMaxHr": "Il a été calculé par rapport à un maximum supposé de {maxHr} bpm — estimé à partir de votre âge et de votre bracelet, non mesuré.",
+  "dayStrainInputsMaxHrMeasured": "Il a été calculé par rapport à votre maximum mesuré de {maxHr} bpm, la fréquence cardiaque la plus élevée que le bracelet vous a vu maintenir.",
   "dayStrainInputsMeasuredCeilingNote": "La barre des zones ci-dessus utilise plutôt le plafond mesuré ; l’effort n’a pas été basculé dessus, car cela réécrirait tous les scores d’effort que vous avez déjà vus.",
   "dayStrainInputsRhrAnchor": "L’autre point d’ancrage est votre fréquence cardiaque au repos de la nuit précédente ; une nuit manquée par le bracelet affecte donc toute la journée.",
   "activityZonesTitle": "Zones de fréquence cardiaque",

@@ -2082,6 +2082,7 @@
   "dayStrainInputsSection": "Da cosa è composto",
   "dayStrainInputsBase": "Quanto ha lavorato il cuore mentre eri sveglio, in base ai minuti in ogni zona di frequenza cardiaca, su una scala da 0 a 21.",
   "dayStrainInputsMaxHr": "È stato calcolato rispetto a un massimo ipotizzato di {maxHr} bpm, stimato dalla tua età e dalla tua fascia, non misurato.",
+  "dayStrainInputsMaxHrMeasured": "È stato calcolato rispetto al tuo massimo misurato di {maxHr} bpm, la frequenza cardiaca più alta che la fascia ti ha visto mantenere.",
   "dayStrainInputsMeasuredCeilingNote": "La barra delle zone usa il massimo misurato. Lo sforzo no, quindi i punteggi di sforzo che hai già visto restano invariati.",
   "dayStrainInputsRhrAnchor": "L'altro riferimento è la frequenza cardiaca a riposo della notte precedente, quindi una notte non registrata dalla fascia sposta l'intera giornata.",
   "activityZonesTitle": "Zone di frequenza cardiaca",

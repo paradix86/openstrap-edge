@@ -398,9 +398,11 @@ double? strainFromPerMinuteHr(
 /// against [quietHrr] (the session day's level) for strain, `ana.Calories.estimateBoutCalories`
 /// (Keytel 2005) for kcal. A missing anchor makes the dependent metric null.
 ///
-/// [hrMax] is THE ceiling for this window — `estimatedMaxHr(age, family)`,
-/// resolved by the caller, which is the only layer that knows which strap
-/// measured it. It bands the zones AND anchors TRIMP and Keytel: those were two
+/// [hrMax] is THE ceiling for this window — `strainCeilingBpm` (the age
+/// estimate, or the observed ceiling when that reaches it), resolved by the
+/// caller, which is the only layer that knows which strap measured it and
+/// which observed ceiling its zones use. It anchors TRIMP and Keytel, and bands
+/// the zones when no [zoneSet] is passed: those were two
 /// separate ceilings (220−age for the zone split, Tanaka for the anchors), so
 /// one session persisted a `zone_min` split the `zone_bands` recomputed on its
 /// own detail screen disagreed with (TS-03a). Null — no age, or an

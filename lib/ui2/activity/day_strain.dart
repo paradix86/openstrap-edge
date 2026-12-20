@@ -60,6 +60,12 @@ class DayStrainData {
   /// number the maths saw.
   final num? maxHrUsed;
 
+  /// Which ceiling [maxHrUsed] is: 'observed' (the highest HR the band has
+  /// held on this user) or 'tanaka' (the age estimate). Null on a day stored
+  /// before the key existed, which was always priced on the estimate, so the
+  /// screen reads null as the estimate.
+  final String? maxHrSource;
+
   /// TS-04 — which anchors THIS day's zone bars were binned on: 'karvonen'
   /// (observed ceiling + measured resting HR), 'observed' (measured ceiling
   /// only) or 'tanaka' (the age estimate). The bar's footnote states what the
@@ -92,6 +98,7 @@ class DayStrainData {
     this.strain,
     this.zoneMin,
     this.maxHrUsed,
+    this.maxHrSource,
     this.zoneSource,
     this.zoneMaxHr,
     this.zoneLowerBpm,
@@ -197,6 +204,7 @@ class DayStrainData {
       strain: (s['strain'] as num?)?.toDouble(),
       zoneMin: zoneMin,
       maxHrUsed: s['max_hr_used'] as num?,
+      maxHrSource: s['max_hr_source'] as String?,
       zoneSource: s['zone_source'] as String?,
       zoneMaxHr: s['zone_max_hr'] as num?,
       zoneLowerBpm: switch (s['zone_lower_bpm']) {
@@ -470,6 +478,7 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
   // ── the inputs, named ──────────────────────────────────────────────────────
   Widget _inputs(P p, AppLocalizations? l, DayStrainData d) {
     final max = d.maxHrUsed;
+    final measured = d.maxHrSource == 'observed';
     return Surface(
       elevation: 0,
       color: p.card2,
@@ -477,16 +486,23 @@ class _DayStrainDetailState extends State<DayStrainDetail> {
         [
           l?.dayStrainInputsBase ??
               'How hard your heart worked while awake, by minutes in each heart-rate zone, on a 0–21 scale.',
-          if (max != null)
+          if (max != null && measured)
+            l?.dayStrainInputsMaxHrMeasured(max.round()) ??
+                'It was integrated against your measured maximum of '
+                    '${max.round()} bpm, the highest heart rate the band has '
+                    'seen you hold.',
+          if (max != null && !measured)
             l?.dayStrainInputsMaxHr(max.round()) ??
                 'It was integrated against an assumed maximum of '
                     '${max.round()} bpm — estimated from your age and your strap, '
                     'not measured.',
-          // Said out loud because the zone bar above can now be banded on a
-          // MEASURED ceiling while this number is still the age estimate, and
-          // two different ceilings on one screen with nothing saying so is
-          // exactly the defect TS-03a removed.
+          // Said out loud because a day stored before strain moved onto the
+          // measured ceiling can still have zone bars banded on one while its
+          // strain sat on the age estimate, and two different ceilings on one
+          // screen with nothing saying so is exactly the defect TS-03a
+          // removed. A day priced on the measured ceiling has nothing to admit.
           if (max != null &&
+              !measured &&
               (d.zoneSource == 'karvonen' || d.zoneSource == 'observed'))
             l?.dayStrainInputsMeasuredCeilingNote ??
                 'The zone bar uses your measured maximum. Strain does not, so the strain scores you have already seen stay the same.',

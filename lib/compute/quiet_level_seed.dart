@@ -32,14 +32,16 @@ const String kQuietHrrSeedKey = 'quiet_hrr_seed_v1';
 /// [manualRestingHr] stands in only for a missing NOCTURNAL resting HR — the
 /// same pair, in the same order, the day's own TRIMP is anchored on.
 ///
-/// The ceiling is [estimatedMaxHr] at the CURRENT profile [ageYears], exactly
-/// what the live derive prices `quiet_hrr` on — not the bundle's stored
-/// `max_hr_used`, which a later birthday or profile edit leaves on another
-/// scale. Null without an age, as the live derive is.
+/// The ceiling is [strainCeilingBpm] at the CURRENT profile [ageYears] and
+/// [observedCeilingBpm] (the highest guarded ceiling held strictly before this
+/// day), exactly what the live derive prices `quiet_hrr` on — not the bundle's
+/// stored `max_hr_used`, which a later birthday or profile edit leaves on
+/// another scale. Null without an age, as the live derive is.
 double? quietHrrFromStoredBundle(
   Map<String, dynamic> payload, {
   required num? ageYears,
   double? manualRestingHr,
+  double? observedCeilingBpm,
 }) {
   final scalars = payload['scalars'] is Map
       ? payload['scalars'] as Map
@@ -48,7 +50,11 @@ double? quietHrrFromStoredBundle(
       ? payload['series'] as Map
       : const <String, dynamic>{};
   final rhr = (scalars['rhr_nocturnal'] as num?)?.toDouble() ?? manualRestingHr;
-  final hrMax = estimatedMaxHr(ageYears, payload['device_family'] as String?);
+  final hrMax = strainCeilingBpm(
+    age: ageYears,
+    deviceFamily: payload['device_family'] as String?,
+    observedCeilingBpm: observedCeilingBpm,
+  );
   final wake = <int>{
     for (final p in (series['strain_curve'] as List? ?? const []))
       if (p is Map && p['t'] is num) (p['t'] as num).toInt(),
@@ -103,19 +109,38 @@ Future<int> seedQuietHrrHistoryOnce({
           (r['partial'] as num?)?.toInt() != 1)
         r['day_id'] as String,
   ].take(ana.quietHrrWindowDays + 3);
-  final todo = <(String, String)>[
+  // The observed ceiling each day was priced on: the highest guarded
+  // `hr_ceiling_bpm` strictly before it, as the live derive's `maxBefore`.
+  // Not split by strap family (the seed has no family-tagged history); the
+  // app-wide ceiling the live tick reads is not split either.
+  final ceilings = [
+    for (final r in await LocalDb.metricSeries('hr_ceiling_bpm'))
+      if (r['date'] is String && r['value'] is num)
+        (r['date'] as String, (r['value'] as num).toDouble()),
+  ];
+  double? ceilingBefore(String day) {
+    double? best;
+    for (final (date, v) in ceilings) {
+      if (date.compareTo(day) < 0 && (best == null || v > best)) best = v;
+    }
+    return best;
+  }
+
+  final todo = <(String, String, double?)>[
     for (final day in measured)
       if (!have.contains(day))
         if ((await LocalDb.dayResult(day))?['payload_json'] case final String j)
-          (day, j),
+          (day, j, ceilingBefore(day)),
   ];
   final levels = todo.isEmpty
       ? const <(String, double)>[]
       : await Isolate.run(() => [
-            for (final (date, json) in todo)
+            for (final (date, json, ceiling) in todo)
               if (SeriesCodec.decodePayloadJson(json) case final p?)
                 if (quietHrrFromStoredBundle(p,
-                        ageYears: ageYears, manualRestingHr: manualRestingHr)
+                        ageYears: ageYears,
+                        manualRestingHr: manualRestingHr,
+                        observedCeilingBpm: ceiling)
                     case final q?)
                   (date, q),
           ]);

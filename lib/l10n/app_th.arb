@@ -9965,6 +9965,14 @@
       }
     }
   },
+  "dayStrainInputsMaxHrMeasured": "คำนวณโดยใช้ค่าสูงสุดที่วัดได้จริงของคุณ {maxHr} bpm ซึ่งเป็นอัตราการเต้นของหัวใจสูงสุดที่สายรัดเห็นว่าคุณรักษาไว้ได้",
+  "@dayStrainInputsMaxHrMeasured": {
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
   "dayStrainInputsMeasuredCeilingNote": "แถบโซนใช้ค่าสูงสุดที่วัดได้ แต่ความหนักไม่ได้ใช้ คะแนนความหนักที่เคยเห็นจึงยังเท่าเดิม",
   "@dayStrainInputsMeasuredCeilingNote": {
     "description": "Sentence noting the zone bar uses a different, measured ceiling than the strain score"

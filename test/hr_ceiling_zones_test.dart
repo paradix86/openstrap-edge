@@ -434,11 +434,11 @@ void main() {
       // 128 bpm is now Z1 (53% of reserve), not Z2.
       expect((b['zones'] as Map)['z1'], greaterThan(300));
       expect((b['zones'] as Map)['z2'], 0);
-      // `max_hr_used` is DELIBERATELY untouched: TRIMP/calories are not moved
-      // onto the observed ceiling here, because that re-scores every strain the
-      // user has ever seen. The two ceilings on one screen are named, not
-      // silently merged.
-      expect(b['max_hr_used'], closeTo(187, 0.01));
+      // `max_hr_used` follows (v154): TRIMP and calories sit on the SAME
+      // ceiling the zones are banded on, so one day is never banded on one
+      // maximum and integrated against another. The stamp says which it is.
+      expect(b['max_hr_used'], 196);
+      expect(b['max_hr_source'], 'observed');
     });
 
     test('the zone timeline is binned by the same set as the zone minutes', () {

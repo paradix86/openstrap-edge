@@ -36,7 +36,7 @@ import 'ed2b_stream_diagnostics.dart';
 import 'night_rr_state.dart';
 import 'hr_max.dart'
     show
-        estimatedMaxHr,
+        strainCeilingBpm,
         manualZoneBoundsFromProfile,
         smoothedMaxHr,
         smoothedMinHr,
@@ -1307,15 +1307,26 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final prof = d.profile;
   final age = (prof['age'] as num?)?.toDouble();
   final sex = (prof['sex'] as String?)?.toLowerCase();
-  // ONE definition (hr_max.dart). Null without an age, which takes
-  // TRIMP/strain/calories with it. Zones do not need it (`zoneSet` below).
-  final hrMax = estimatedMaxHr(age, d.deviceFamily);
+  // ONE definition (hr_max.dart): `max(observed, age estimate)`, the SAME
+  // observed ceiling the zone set below is banded on, so a day's strain and
+  // its zone bars can no longer sit on two different maxima. Null without an
+  // age, which takes TRIMP/strain/calories with it. Zones do not need it
+  // (`zoneSet` below).
+  final hrMax = strainCeilingBpm(
+    age: age,
+    deviceFamily: d.deviceFamily,
+    observedCeilingBpm: d.observedHrCeilingBpm,
+  );
+  // Which one it is, for the strain screen. `strainCeilingBpm` returns the
+  // observed value itself whenever it wins, so equality is the test.
+  final hrMaxSource = hrMax == null
+      ? null
+      : hrMax == d.observedHrCeilingBpm
+          ? 'observed'
+          : 'tanaka';
   // TS-04 — THE zone set (hr_max.dart). Karvonen %HRR between the OBSERVED
   // ceiling and the 28-day median resting HR once both exist; %HRmax off the
-  // age estimate until then, which is exactly what this line used to do alone.
-  // `zone_source` below is what the screens print, and TRIMP/calories are
-  // deliberately NOT moved onto the observed ceiling here — that re-scores
-  // every historical strain and is its own decision.
+  // age estimate until then. `zone_source` below is what the screens print.
   final zoneSet = trainingZones(
     age: age,
     deviceFamily: d.deviceFamily,
@@ -2029,6 +2040,11 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     'sleep': sleep,
     'zones': hrZones,
     'max_hr_used': hrMax,
+    // Which ceiling `max_hr_used` is: 'observed' (the highest HR the band has
+    // held on this user, strictly before today) or 'tanaka' (the age
+    // estimate). Null with no ceiling. A day stored before this key existed
+    // was always priced on the estimate, and readers treat a missing key so.
+    'max_hr_source': hrMaxSource,
     // TS-04 — WHICH ANCHORS the `zones` block above was binned on, stored with
     // the bins so a later reader can never present them as something they are
     // not. 'karvonen' = observed ceiling + measured resting HR, 'observed' =

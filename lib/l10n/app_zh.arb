@@ -2071,6 +2071,7 @@
   "dayStrainInputsSection": "由什么构成",
   "dayStrainInputsBase": "基于清醒时心率的 Banister TRIMP,缩放至 0–21。",
   "dayStrainInputsMaxHr": "该计算基于假设的最大值 {maxHr} bpm——根据你的年龄和设备估算得出,并非实测。",
+  "dayStrainInputsMaxHrMeasured": "该计算基于你的实测最大值 {maxHr} bpm——设备记录到你持续保持过的最高心率。",
   "dayStrainInputsMeasuredCeilingNote": "上方的区间条使用的是实测上限;应力值尚未迁移到该上限,因为那将改写你曾看到的所有应力分数。",
   "dayStrainInputsRhrAnchor": "另一个锚点是前一晚的静息心率,因此设备漏记的一晚会影响整整一天的数据。",
   "activityZonesTitle": "心率区间",

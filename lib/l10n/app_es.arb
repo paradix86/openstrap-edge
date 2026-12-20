@@ -2085,6 +2085,7 @@
   "dayStrainInputsSection": "De qué se compone",
   "dayStrainInputsBase": "Cuánto trabajó tu corazón mientras estabas despierto, según los minutos en cada zona de frecuencia cardíaca, en una escala de 0 a 21.",
   "dayStrainInputsMaxHr": "Se calculó contra un máximo asumido de {maxHr} lpm, estimado a partir de tu edad y tu correa, no medido.",
+  "dayStrainInputsMaxHrMeasured": "Se calculó contra tu máximo medido de {maxHr} lpm, la frecuencia cardiaca más alta que la correa te ha visto mantener.",
   "dayStrainInputsMeasuredCeilingNote": "La barra de zonas usa tu máximo medido. El esfuerzo no, así que las puntuaciones de esfuerzo que ya has visto no cambian.",
   "dayStrainInputsRhrAnchor": "El otro ancla es tu frecuencia cardíaca en reposo de la noche anterior, así que una noche que la banda no registró afecta a todo el día.",
   "activityZonesTitle": "Zonas de frecuencia cardíaca",
