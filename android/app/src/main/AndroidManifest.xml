@@ -129,7 +129,7 @@
         android:required="false" />
 
     <application
-        android:label="Edge"
+        android:label="Edge AI spike"
         android:name=".EdgeApplication"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
@@ -354,6 +354,8 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <uses-native-library android:name="libOpenCL.so" android:required="false"/>
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

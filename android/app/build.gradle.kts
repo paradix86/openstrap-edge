@@ -63,7 +63,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "wtf.openstrap.openstrap_edge"
+        applicationId = "wtf.openstrap.openstrap_edge.spike" // SPIKE: installs beside the real app
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(26, flutter.minSdkVersion) // Health Connect requires API 26+
@@ -82,6 +82,22 @@ android {
         }
     }
 
+    // flutter_gemma ships every engine it supports. Text chat on a .litertlm
+    // model needs only LiteRtLm, its constraint provider, the OpenCL/GPU
+    // accelerators and sampler, and StreamProxy.
+    packaging {
+        jniLibs.excludes += listOf(
+            "**/libllm_inference_engine_jni.so",
+            "**/libmediapipe_tasks_vision*.so",
+            "**/libimagegenerator_gpu.so",
+            "**/libqdrant_edge_ffi.so",
+            "**/libQnn*.so",
+            "**/libLiteRtDispatch_Qualcomm.so",
+            "**/libLiteRtWebGpuAccelerator.so",
+            "**/libLiteRtTopKWebGpuSampler.so",
+        )
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {
@@ -95,6 +111,7 @@ android {
 
     buildTypes {
         release {
+            proguardFiles("proguard-rules.pro")
             // Use the real release key when it's configured (local key.properties or CI
             // env), otherwise fall back to debug so `flutter run --release` still works.
             signingConfig = if (hasReleaseSigning) {
