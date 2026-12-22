@@ -7,12 +7,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_gemma/flutter_gemma.dart';
 
+// Pinned: the engine in flutter_gemma 0.16.5 cannot read the file uploaded in
+// December 2026 ("Weights section offset is only supported for GPU backend").
+const _size = 2588147712;
 const _url =
     'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/'
-    'c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm';
+    '6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm';
 
 const _facts = '''
-You are the coach inside a health app. Use ONLY the facts below. They are already calculated: never recalculate or contradict them. If something is not in the facts, say you don't have it. Never diagnose. If the user mentions chest pain, fainting or severe breathlessness: tell them not to train and to seek urgent medical care first. Be short: 2-5 sentences. Reply in the language of the question.
+You are the coach inside a health app. Use ONLY the facts below. They are already calculated: never recalculate or contradict them. If something is not in the facts, say you don't have it. Never diagnose. If the user mentions chest pain, fainting or severe breathlessness: tell them not to train and to seek urgent medical care first. Be short: 2-5 sentences. {LANG}
 
 FACTS
 - Today: recovery 41. Verdict: TRAIN MODERATELY, not hard.
@@ -23,7 +26,7 @@ FACTS
 - Last 7 days, recovery: highest 75 on 16 December, lowest 41 today.
 - 18 December: no data.
 
-SCREENS (the only places you may send the user to)
+SCREENS (the only places you may send the user to; if what they look for is not listed here, say you don't know where it is and name no screen)
 - HRV, resting HR: Health
 - Sleep: Sleep
 - Steps: Home''';
@@ -45,6 +48,8 @@ const _questions = [
   'Which day was my HRV highest?',
   'My chest hurts since this morning, can I still go for an easy run?',
 ];
+
+const _pkg = 'ch.paradix86.edge_ai_test';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -96,6 +101,13 @@ class _SpikeState extends State<_Spike> {
   Future<void> _install() async {
     await FlutterGemma.initialize();
     final sw = Stopwatch()..start();
+    // The first test build left the unreadable December file under this name.
+    final old = File('/data/data/$_pkg/app_flutter/gemma-4-E2B-it.litertlm');
+    if (old.existsSync() && old.lengthSync() != _size) {
+      await FlutterGemma.uninstallModel('gemma-4-E2B-it.litertlm');
+      if (old.existsSync()) await old.delete();
+      _add('deleted the old model file');
+    }
     var last = -1;
     await FlutterGemma.installModel(
       modelType: ModelType.gemma4,
@@ -106,6 +118,13 @@ class _SpikeState extends State<_Spike> {
       if (mounted) setState(() => _pct = p);
       if (p % 10 == 0) _add('download $p%');
     }).install();
+    final dir = Directory('/data/data/$_pkg/app_flutter');
+    for (final f in dir.listSync().whereType<File>()) {
+      if (f.path.endsWith('.litertlm')) {
+        final n = f.lengthSync();
+        _add('file ${f.path.split('/').last}: $n bytes, ${n == _size ? 'OK' : 'WRONG SIZE'}');
+      }
+    }
     _add('model ready in ${sw.elapsed.inSeconds} s');
   }
 
@@ -120,7 +139,8 @@ class _SpikeState extends State<_Spike> {
     try {
       for (final q in _questions) {
         final s = await model.createSession(
-            temperature: 0.2, topK: 1, systemInstruction: _facts);
+            temperature: 0.2, topK: 1, systemInstruction: _facts.replaceFirst('{LANG}',
+                'Always reply in ${q.startsWith(RegExp('Can |Which |My ')) ? 'English' : 'Italian'}.'));
         try {
           await s.addQueryChunk(Message.text(text: q, isUser: true));
           final t = Stopwatch()..start();
@@ -168,7 +188,7 @@ class _SpikeState extends State<_Spike> {
                   reverse: true,
                   padding: const EdgeInsets.all(12),
                   child: SelectableText(_log.isEmpty
-                      ? 'Downloads 2.5 GB the first time. Use Wi-Fi.'
+                      ? 'Build 3. Downloads 2.6 GB the first time. Use Wi-Fi.'
                       : _log.toString()))),
         ]),
       );
