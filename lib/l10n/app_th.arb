@@ -10859,7 +10859,7 @@
       }
     }
   },
-  "activityExerciseEquipment": "{key, select, Barbell{บาร์เบล} Bench{ม้านั่ง} Cablemachine{เครื่องเคเบิล} Dumbbell{ดัมเบล} Gymmat{เสื่อออกกำลังกาย} Inclinebench{ม้านั่งเอียง} Kettlebell{เคตเทิลเบล} nonebodyweightexercise{น้ำหนักตัว} Pullupbar{บาร์โหน} SZBar{บาร์ SZ} other{{name}}}",
+  "activityExerciseEquipment": "{key, select, Barbell{บาร์เบล} Bench{ม้านั่ง} Cablemachine{เครื่องเคเบิล} Dumbbell{ดัมเบล} Gymmat{เสื่อออกกำลังกาย} Inclinebench{ม้านั่งเอียง} Kettlebell{เคตเทิลเบล} nonebodyweightexercise{น้ำหนักตัว} Parallelbars{บาร์คู่} Pullupbar{บาร์โหน} SZBar{บาร์ SZ} other{{name}}}",
   "@activityExerciseEquipment": {
     "description": "Strength exercise equipment name in the picker row detail. key is the English name with non-letters removed; name is the English name, shown when there is no translation.",
     "placeholders": {
