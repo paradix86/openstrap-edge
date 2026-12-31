@@ -2163,7 +2163,12 @@ import 'vendor_sleep.dart';
 // dip was still going at the end of the data gives way to a night that ends
 // later, even a shorter one, so a mid-night sync can no longer hold the day on
 // the evening before. Nights without either keep their numbers.
-const int kAlgoVersion = 164;
+// 164 → 165: ticks of the gen5 step counter in a burst under 16, ended by one
+// second without a new tick, are arm movements and no longer count
+// (`kMinBurstTicks`, OpenStrap/analytics#112). `steps` and its hourly spans go
+// down on gen5 days. The phone correction was learned from the unfiltered
+// ticks, so it is learned again (`kStepCalibrationVersion` 2).
+const int kAlgoVersion = 165;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.

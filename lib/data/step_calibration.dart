@@ -29,8 +29,10 @@ const double kStepFactorMax = 2.0;
 /// Pseudo-days of factor 1.0 blended into the fit.
 const double kStepFactorPriorWeight = 3.0;
 
-/// Bump when the fit changes so old factors are ignored.
-const int kStepCalibrationVersion = 1;
+/// Bump when the fit or the ticks it reads change: old factors are ignored and
+/// the banked days behind them dropped (`LocalDb._dropStaleStepCalibration`).
+/// 2: ticks in short bursts are no longer counted (`kMinBurstTicks`).
+const int kStepCalibrationVersion = 2;
 
 class StepCalibrationProfile {
   const StepCalibrationProfile({

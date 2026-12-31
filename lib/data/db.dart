@@ -1810,6 +1810,7 @@ class LocalDb {
         db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
     await _createStepCalibration(db);
     await _ensureLiveStepCalibrationCounterVersion(db);
+    await _dropStaleStepCalibration(db);
     // A decoded-table rebuild above drops its triggers; attach them last.
     await _createInputRev(db);
     await _createSessionCeilingRev(db);
@@ -3232,6 +3233,9 @@ class LocalDb {
         wearing       INTEGER NOT NULL,
         reference_steps INTEGER,
         counter_ticks   INTEGER,
+        -- `kStepCalibrationVersion` that counted the ticks. NULL = a row
+        -- banked before days were tagged.
+        version         INTEGER,
         PRIMARY KEY (day, device_family, wearing)
       )
     ''');
@@ -3313,6 +3317,19 @@ class LocalDb {
     );
   }
 
+  /// The same clear for the on-chip counter: a day banked under another
+  /// [kStepCalibrationVersion] counted other ticks and would skew the factor.
+  static Future<void> _dropStaleStepCalibration(Database db) async {
+    await _addColumnIfMissing(db, 'step_calibration_day', 'version', 'INTEGER');
+    for (final t in const ['step_calibration_day', 'step_calibration']) {
+      await db.delete(
+        t,
+        where: 'version IS NULL OR version != ?',
+        whereArgs: [kStepCalibrationVersion],
+      );
+    }
+  }
+
   /// Idempotent by key. NULL reference_steps = the phone did not cover the day.
   static Future<void> putStepCalibrationDay({
     required String day,
@@ -3330,6 +3347,7 @@ class LocalDb {
         'wearing': wearing,
         'reference_steps': referenceSteps,
         'counter_ticks': counterTicks,
+        'version': kStepCalibrationVersion,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );

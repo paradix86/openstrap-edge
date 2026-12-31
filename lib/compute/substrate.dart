@@ -953,6 +953,8 @@ void monotonizeBeatAxis(List<double> rrTsMs) {
 ///   * the CEILING keeps a reset after a long unsynced stretch from buying
 ///     enough budget to pass as a wrap.
 ///
+/// Ticks in a burst too short to be a walk are left out ([_shortBursts]).
+///
 /// A delta is either credited in full or dropped in full, so this function can
 /// never return a negative or an absurd total, whatever the counter does.
 int? hardwareStepsFromCounter(
@@ -997,6 +999,7 @@ CounterDeltas? counterDeltasFromSubstrate(
   var dropped = 0;
   var gapSeconds = 0;
   var sampleCount = 0;
+  final short = _shortBursts(sub, wrap, maxStepsPerSecond);
   for (var i = 0; i < sub.length; i++) {
     final c = sub.stepCounterAt(i);
     if (c == null) continue;
@@ -1009,7 +1012,8 @@ CounterDeltas? counterDeltasFromSubstrate(
       final delta = _creditedCounterDelta(prev, c, gap, wrap, maxStepsPerSecond);
       if (delta == null) {
         dropped++;
-      } else if (!_allAsleep(asleepMinutes, prevTs, ts)) {
+      } else if (short[i] == 0 &&
+          !_allAsleep(asleepMinutes, prevTs, ts)) {
         total += delta;
       }
     }
@@ -1045,6 +1049,51 @@ bool _allAsleep(Set<int> asleepMinutes, int fromTs, int toTs) {
   return true;
 }
 
+/// The fewest ticks a burst needs to be a walk and not an arm movement.
+const int kMinBurstTicks = 16;
+
+/// 1 at every record whose ticks belong to a burst under [kMinBurstTicks]. A
+/// burst ends at the first second without a new tick.
+///
+/// The threshold and the 1 s pause come from OpenStrap/analytics#112, picked
+/// on 5 days of one wearer against a Fitbit. Only a burst seen whole, from one
+/// pause to the next, is judged: beside a hole, a reset or the end of the
+/// records its length is unknown and it stays.
+/// shortcut: a gait under one step per second pauses at every step and is
+/// dropped too, revisit when a slow walker's records are available.
+Uint8List _shortBursts(Substrate sub, int wrap, int maxStepsPerSecond) {
+  final short = Uint8List(sub.length);
+  final burst = <int>[];
+  var ticks = 0;
+  var afterPause = false;
+  int? prev;
+  int? prevTs;
+  for (var i = 0; i < sub.length; i++) {
+    final c = sub.stepCounterAt(i);
+    if (c == null) continue;
+    final ts = sub.tsSec[i];
+    final delta = prev != null && ts - prevTs! == 1
+        ? _creditedCounterDelta(prev, c, 1, wrap, maxStepsPerSecond)
+        : null;
+    if (delta != null && delta > 0) {
+      burst.add(i);
+      ticks += delta;
+    } else {
+      if (delta == 0 && afterPause && ticks < kMinBurstTicks) {
+        for (final k in burst) {
+          short[k] = 1;
+        }
+      }
+      burst.clear();
+      ticks = 0;
+      afterPause = delta == 0;
+    }
+    prev = c;
+    prevTs = ts;
+  }
+  return short;
+}
+
 /// Counter ticks inside each `[start, end)` window, credited like
 /// [counterDeltasFromSubstrate]. A window's entry is null when the counter did
 /// not see it end to end: no record within [maxGapSec] of an edge, or a record
@@ -1062,6 +1111,7 @@ List<int?>? counterTicksPerWindow(
   final ts = <int>[];
   final cum = <int>[]; // credited ticks up to each record
   final breaks = <int>[]; // coverage breaks up to each record
+  final short = _shortBursts(sub, wrap, maxStepsPerSecond);
   int? prev;
   for (var i = 0; i < sub.length; i++) {
     final c = sub.stepCounterAt(i);
@@ -1075,7 +1125,7 @@ List<int?>? counterTicksPerWindow(
       final gap = t - ts.last;
       final d = _creditedCounterDelta(prev!, c, gap, wrap, maxStepsPerSecond);
       ts.add(t);
-      cum.add(cum.last + (d ?? 0));
+      cum.add(cum.last + (short[i] == 1 ? 0 : d ?? 0));
       breaks.add(breaks.last + (d == null || gap > maxGapSec ? 1 : 0));
     }
     prev = c;
@@ -1125,6 +1175,7 @@ List<({int startTs, int endTs, int steps})>? hardwareStepSpansFromCounter(
   final wrap = cumulativeCounterModulus;
   if (wrap == null || wrap <= 0) return null;
   final out = <({int startTs, int endTs, int steps})>[];
+  final short = _shortBursts(sub, wrap, maxStepsPerSecond);
   int? prev;
   int? prevTs;
   var seen = false;
@@ -1138,6 +1189,7 @@ List<({int startTs, int endTs, int steps})>? hardwareStepSpansFromCounter(
           _creditedCounterDelta(prev, c, ts - prevTs, wrap, maxStepsPerSecond);
       if (delta != null &&
           delta > 0 &&
+          short[i] == 0 &&
           !_allAsleep(asleepMinutes, prevTs, ts)) {
         final last = out.isEmpty ? null : out.last;
         final bucket = bucketOf(ts);
